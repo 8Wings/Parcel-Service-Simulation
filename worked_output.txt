@@ -1,0 +1,20 @@
+647 parcels today
+[(0.610531934872147, [('Identify', 0.4063463155229735), ('Sort', 0.6639483610510806), ('Shelve', 1.2042136893646223)]), (1.2473540719536027, [('Identify', 0.1661642925318986), ('Sort', 0.6959547733389981), ('Shelve', 1.0701562924522317)])]
+{'parcel': 1, 'station': 'Identify', 'entered': 0, 'start': 0, 'finish': 0.5, 'wait': 0}
+{'parcel': 2, 'station': 'Identify', 'entered': 0.1, 'start': 0.5, 'finish': 1.0, 'wait': 0.4}
+{'parcel': 1, 'station': 'Relabel', 'entered': 0.5, 'start': 0.5, 'finish': 2.5, 'wait': 0.0}
+{'parcel': 2, 'station': 'Sort', 'entered': 1.0, 'start': 1.0, 'finish': 1.75, 'wait': 0.0}
+{'parcel': 2, 'station': 'Shelve', 'entered': 1.75, 'start': 1.75, 'finish': 2.35, 'wait': 0.0}
+{'parcel': 1, 'station': 'Sort', 'entered': 2.5, 'start': 2.5, 'finish': 3.25, 'wait': 0.0}
+{'parcel': 1, 'station': 'Shelve', 'entered': 3.25, 'start': 3.25, 'finish': 3.85, 'wait': 0.0}
+A0 {'parcels': 604.05, 'mean_minutes': 24.222, 'over_threshold_pct': 26.527, 'unfinished_at_close': 3.36, 'minutes_after_close': 3.579, 'Identify_wait': 2.588, 'Identify_peak': 25.88, 'Relabel_wait': 0.274, 'Relabel_peak': 5.01, 'Sort_wait': 17.593, 'Sort_peak': 78.08, 'Shelve_wait': 1.581, 'Shelve_peak': 15.1}
+A90 {'parcels': 604.05, 'mean_minutes': 17.434, 'over_threshold_pct': 14.729, 'unfinished_at_close': 2.99, 'minutes_after_close': 3.178, 'Identify_wait': 2.588, 'Identify_peak': 25.88, 'Relabel_wait': 0.274, 'Relabel_peak': 5.01, 'Sort_wait': 10.258, 'Sort_peak': 58.89, 'Shelve_wait': 2.211, 'Shelve_peak': 19.25}
+A90+S {'parcels': 604.05, 'mean_minutes': 15.314, 'over_threshold_pct': 10.858, 'unfinished_at_close': 2.64, 'minutes_after_close': 2.805, 'Identify_wait': 2.588, 'Identify_peak': 25.88, 'Relabel_wait': 0.274, 'Relabel_peak': 5.01, 'Sort_wait': 10.258, 'Sort_peak': 58.89, 'Shelve_wait': 0.092, 'Shelve_peak': 5.32}
+A0 to A90 minutes saved, approximate 95% interval [6.788, 6.293, 7.284]
+A90 to A90+S minutes saved, approximate 95% interval [2.12, 1.861, 2.378]
+A0 {'parcels': 604.05, 'mean_minutes': 33.125, 'over_threshold_pct': 38.419, 'unfinished_at_close': 4.21, 'minutes_after_close': 4.525, 'Identify_wait': 2.588, 'Identify_peak': 25.88, 'Relabel_wait': 0.274, 'Relabel_peak': 5.01, 'Sort_wait': 17.593, 'Sort_peak': 78.08, 'Shelve_wait': 10.284, 'Shelve_peak': 41.3}
+A90 {'parcels': 604.05, 'mean_minutes': 30.008, 'over_threshold_pct': 34.191, 'unfinished_at_close': 3.9, 'minutes_after_close': 4.078, 'Identify_wait': 2.588, 'Identify_peak': 25.88, 'Relabel_wait': 0.274, 'Relabel_peak': 5.01, 'Sort_wait': 10.258, 'Sort_peak': 58.89, 'Shelve_wait': 14.585, 'Shelve_peak': 56.83}
+A90+S {'parcels': 604.05, 'mean_minutes': 15.684, 'over_threshold_pct': 11.274, 'unfinished_at_close': 2.84, 'minutes_after_close': 3.093, 'Identify_wait': 2.588, 'Identify_peak': 25.88, 'Relabel_wait': 0.274, 'Relabel_peak': 5.01, 'Sort_wait': 10.258, 'Sort_peak': 58.89, 'Shelve_wait': 0.261, 'Shelve_peak': 7.85}
+A0 to A90 minutes saved, approximate 95% interval [3.117, 2.596, 3.638]
+A90 to A90+S minutes saved, approximate 95% interval [14.324, 13.159, 15.49]
+A0 with two slow shelving workers, mean minutes 23.06

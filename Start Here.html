@@ -1,0 +1,118 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Parcel network | Simulation lab</title><style>body{font:18px/1.55 system-ui;color:#183449;margin:3vw auto;padding:0 5%;max-width:960px}h1,h2{line-height:1.16;color:#123856}h1{font-size:2.3em}h2{margin-top:2em;border-top:4px solid #08786b;padding-top:15px}pre{background:#eff5f8;padding:18px;overflow:auto;font-size:15px}summary{cursor:pointer;color:#075d61;font-weight:700;padding:12px 0}details{margin:12px 0;border-bottom:1px solid #abbfc8}strong{color:#006a61}table{border-collapse:collapse;width:100%;font-size:16px}td,th{padding:9px;text-align:left;border-bottom:1px solid #ccd9df}th{background:#163951;color:white}i{display:block;background:#08786b;height:12px;border-radius:2px}small{color:#486078}@media print{pre{white-space:pre-wrap}}</style><small>IMSE 4555　 /　 QUEUING THEORY AND ANALYSIS</small><h1>From one counter to a parcel network</h1><p><strong>IMSE 4555 · Chapter 10 | Optional 60-minute lab following Video 6</strong></p><p>A supervisor sees a long morning line at sorting. Would faster sorting make parcels available sooner? Could a second shelving worker help more? Write down a prediction before running the model.</p><p>Use this notebook in Jupyter or upload the notebook alone to Google Colab. Run the cells in order. The Python model uses only the standard library. For a local script, extract the ZIP into a writable folder, open a terminal there and run python parcel_network.py. It writes daily_results.csv and visits.csv in the current directory, replacing earlier files of those names. Save changed runs under a new name. The included CSVs open in Excel.</p><h2>1 · Check one queue in Excel  |  8 minutes</h2><p>Start with the separate recipient counter from Queueing Study Q10 v1.1 §Q10.2, pp. 1–2. In Excel put Arrival, Service, Start, Finish, Wait and Visit in A1 through F1. Paste the five pairs below in A2 through B6.</p><pre>    2	6
+    5	4
+    6	3
+    16	5
+    18	2</pre><p>Enter =A2 in C2, =C2+B2 in D2, =C2-A2 in E2 and =D2-A2 in F2. Fill D2 through F2 down through row 6. Enter =MAX(A3,D2) in C3 and fill through C6. Explain why C starts at minute 12. Check that waiting totals 12 and visits total 32 customer-minutes. A single previous finish works here because everyone visits the same server in arrival order.</p><h2>2 · Draw the network  |  7 minutes</h2><p>Switch entities. One job is an accepted parcel. Its clock ends when shelving makes it available and an immediate readiness notice is triggered. Later pickup and recipient assistance are outside this model.</p><pre>    Acceptance → Identify ─┬─ regular ──────────┬→ Sort → Shelve → Ready
+                           └─ replacement label ┘</pre><p>The lower path has its own queue and worker. Both paths merge at one sorting queue. A later regular parcel can overtake an earlier relabeled one. Each station serves in order of entry to that station.</p><p>Case Background §§2.1–2.3, p. 5 supplies the process, 08:00–18:00 day, 120 accepted parcels/hour for two hours, then 45/hour for eight hours, and the one-sixth replacement-label forecast. Conceptual System Design §11 and Appendix A supply identification at 120/hour and the A0 and A90 sorting rates of 80 and 90/hour. Expected volume is 600. Daily volume varies.</p><p><strong>Lab assumptions.</strong> Independent Poisson arrivals in each period, independent exponential service, one independent relabel decision per parcel, dedicated relabeling at 30/hour and combined location assignment and shelving at 100/hour per worker. The shelving rate is an invented lab input distinct from the case collection rate. Each station has one worker except the two-worker shelving alternative. No breaks, blocking, travel, failures or carryover. Empty start at 08:00. Arrivals stop at 18:00 and staff finish all accepted work. This isolates a processing network. It is an offline experiment with no live operational connection. The A0 and A90 labels identify the sorting rates within this extension.</p><h2>3 · Build the event calendar  |  20 minutes</h2><p>At 120/hour the mean gap is half a minute. Python&#x27;s expovariate takes a rate, so divide the hourly rate by 60. Restart at minute 120 with the new rate. Draw each parcel&#x27;s route and work before comparing designs. The same unit of sorting work takes 0.75 minute at 80/hour and 0.667 minute at 90/hour. Matching this work across designs keeps the comparison fair.</p><details><summary>Python cell 1 · Generate parcel routes</summary><pre>&quot;&quot;&quot;Parcel network lab. Python 3.9+ with no third-party packages. Time in minutes.&quot;&quot;&quot;
+from collections import deque
+from heapq import heappush, heappop
+from itertools import count
+from random import Random
+from statistics import mean, stdev
+from math import sqrt
+import csv
+
+def workload(seed, peak=120, later=45, fraction=1/6):
+    &quot;&quot;&quot;Generate all inputs before running either design so each parcel is matched.&quot;&quot;&quot;
+    rng = Random(seed)
+    jobs = []
+    for begin, end, rate in [(0, 120, peak), (120, 600, later)]:
+        t = begin
+        while True:
+            t += rng.expovariate(rate / 60)
+            if t &gt;= end:
+                break
+            route = [&#x27;Identify&#x27;]
+            if rng.random() &lt; fraction:
+                route.append(&#x27;Relabel&#x27;)
+            route += [&#x27;Sort&#x27;, &#x27;Shelve&#x27;]
+            # Unit-mean exponential work, later scaled by each station&#x27;s rate.
+            jobs.append((t, [(s, rng.expovariate(1)) for s in route]))
+    return jobs</pre></details><details><summary>Python cell 2 · Inspect the first arrivals</summary><pre>jobs = workload(4555)
+print(len(jobs), &#x27;parcels today&#x27;)
+print(jobs[:2])</pre></details><h3>Advance directly to the next event</h3><p>Use a heap for future events and a FIFO queue for each station. Read the loop in three passes.</p><p>1. Pop the earliest event. A finish releases a worker and schedules entry at the next station at the same instant. The last finish records readiness.</p><p>2. An entry joins the tail of its local line. Whenever a worker is free, take the oldest waiting job. Its wait is now minus entry time.</p><p>3. Schedule its finish. A second shelving worker draws from the same line. The event clock jumps over intervals with no changes.</p><p>Trace two parcels by hand. Parcel 1 needs relabeling after identification. Parcel 2 bypasses it. Predict which reaches sorting first before running the test below.</p><details><summary>Python cell 3 · Run the event calendar</summary><pre>def simulate(jobs, sort_rate=80, shelf_servers=1, shelf_rate=100, identify=120, relabel=30, threshold=40):
+    &quot;&quot;&quot;Empty start, unlimited FIFO buffers, stop arrivals at closing, then drain.&quot;&quot;&quot;
+    rates = dict(Identify=identify, Relabel=relabel, Sort=sort_rate, Shelve=shelf_rate)
+    capacity = dict(Identify=1, Relabel=1, Sort=1, Shelve=shelf_servers)
+    assert all(r &gt; 0 for r in rates.values()) and isinstance(shelf_servers,int) and shelf_servers &gt; 0
+    queues = {s: deque() for s in rates}
+    busy = dict.fromkeys(rates, 0)
+    peak = dict.fromkeys(rates, 0)
+    calendar, visits, ready = [], [], {}
+    serial = count()
+    def schedule(time, event, parcel, step):
+        # At a tie a finish precedes an entry. Serial order resolves other ties.
+        heappush(calendar, (time, 0 if event == &#x27;finish&#x27; else 1,
+                            next(serial), event, parcel, step))
+    for i, (arrival, route) in enumerate(jobs):
+        schedule(arrival, &#x27;enter&#x27;, i, 0)
+    while calendar:
+        now, _, _, event, i, k = heappop(calendar)
+        route = jobs[i][1]
+        station = route[k][0]
+        line = queues[station]
+        if event == &#x27;enter&#x27;:
+            line.append((i, k, now))
+        else:
+            busy[station] -= 1
+            if k + 1 == len(route):
+                ready[i] = now
+            else:
+                schedule(now, &#x27;enter&#x27;, i, k + 1)
+        while line and busy[station] &lt; capacity[station]:
+            j, step, entered = line.popleft()
+            work = jobs[j][1][step][1]
+            finish = now + work * 60 / rates[station]
+            busy[station] += 1
+            visits.append(dict(parcel=j+1, station=station, entered=entered,
+                               start=now, finish=finish, wait=now-entered))
+            schedule(finish, &#x27;finish&#x27;, j, step)
+        peak[station] = max(peak[station], len(line))
+    assert len(ready) == len(jobs) and not any(busy.values()) and not any(queues.values())
+    elapsed = [ready[i]-job[0] for i, job in enumerate(jobs)]
+    assert abs(sum(elapsed)-sum(v[&#x27;finish&#x27;]-v[&#x27;entered&#x27;] for v in visits)) &lt; 1e-6
+    result = dict(parcels=len(jobs), mean_minutes=mean(elapsed),
+                  over_threshold_pct=100*sum(t&gt;threshold for t in elapsed)/len(jobs),
+                  unfinished_at_close=sum(t&gt;600 for t in ready.values()),
+                  minutes_after_close=max(0,max(ready.values())-600))
+    for s in rates:
+        result[s+&#x27;_wait&#x27;] = sum(v[&#x27;wait&#x27;] for v in visits if v[&#x27;station&#x27;]==s)/len(jobs)
+        result[s+&#x27;_peak&#x27;] = peak[s]
+    return result, visits</pre></details><details><summary>Python cell 4 · Test the merge</summary><pre>tiny = [(0,[(&#x27;Identify&#x27;,1),(&#x27;Relabel&#x27;,1),(&#x27;Sort&#x27;,1),(&#x27;Shelve&#x27;,1)]),
+        (0.1,[(&#x27;Identify&#x27;,1),(&#x27;Sort&#x27;,1),(&#x27;Shelve&#x27;,1)])]
+check, log = simulate(tiny)
+for v in log:
+    print(v)
+assert [v[&#x27;parcel&#x27;] for v in log if v[&#x27;station&#x27;]==&#x27;Sort&#x27;] == [2,1]
+assert abs(check[&#x27;mean_minutes&#x27;]-3.05) &lt; 1e-8</pre></details><p>Parcel 1 finishes identification at 0.50 and relabeling at 2.50. Parcel 2 finishes identification at 1.00, sorts until 1.75 and is ready at 2.35. Parcel 1 is ready at 3.85. The two elapsed times are 3.85 and 2.25 minutes. Their mean is 3.05. The simulator also checks that every accepted parcel exits and that total time in the network equals the sum of visit durations including waits.</p><h2>4 · Compare matched days  |  15 minutes</h2><p>Run 100 empty-start days. First change sorting alone from 80 to 90 per hour. Then keep 90 and add one shelving worker. Compare mean elapsed minutes, the daily percentage taking over 40 minutes and the count unfinished at closing. Peak counts exclude jobs in service. Each station wait is a contribution per accepted parcel. Predict what will happen if shelving slows to 75 per hour.</p><details><summary>Python cell 5 · Compare matched days</summary><pre>def experiment(days=100, seed=4555, shelf_rate=100):
+    &quot;&quot;&quot;Each pair shares one workload. Different days use independent seeds.&quot;&quot;&quot;
+    rows = []
+    for day in range(days):
+        jobs = workload(seed+day)
+        for design, rate, servers in [(&#x27;A0&#x27;,80,1), (&#x27;A90&#x27;,90,1), (&#x27;A90+S&#x27;,90,2)]:
+            result, _ = simulate(jobs, rate, servers, shelf_rate)
+            rows.append(dict(seed=seed+day, design=design, **result))
+    return rows
+
+def report(rows):
+    groups = {d:[r for r in rows if r[&#x27;design&#x27;]==d] for d in [&#x27;A0&#x27;,&#x27;A90&#x27;,&#x27;A90+S&#x27;]}
+    for d, group in groups.items():
+        print(d, {k:round(mean(r[k] for r in group),3) for k in group[0] if k not in (&#x27;seed&#x27;,&#x27;design&#x27;)})
+    for a,b in [(&#x27;A0&#x27;,&#x27;A90&#x27;),(&#x27;A90&#x27;,&#x27;A90+S&#x27;)]:
+        delta = [x[&#x27;mean_minutes&#x27;]-y[&#x27;mean_minutes&#x27;] for x,y in zip(groups[a],groups[b])]
+        half = 1.96*stdev(delta)/sqrt(len(delta))
+        print(a,&#x27;to&#x27;,b,&#x27;minutes saved, approximate 95% interval&#x27;,
+              [round(x,3) for x in (mean(delta),mean(delta)-half,mean(delta)+half)])
+
+def save(name, rows):
+    with open(name,&#x27;w&#x27;,newline=&#x27;&#x27;,encoding=&#x27;utf-8-sig&#x27;) as f:
+        writer = csv.DictWriter(f, fieldnames=rows[0])
+        writer.writeheader()
+        writer.writerows(rows)</pre></details><details><summary>Python cell 6 · Export results for Excel</summary><pre>rows = experiment()
+report(rows)
+save(&#x27;daily_results.csv&#x27;, rows)
+save(&#x27;visits.csv&#x27;, simulate(jobs)[1])</pre></details><details><summary>Python cell 7 · Slow the shelving station</summary><pre>slow = experiment(shelf_rate=75)
+report(slow)
+save(&#x27;slow_shelving.csv&#x27;, slow)</pre></details><h2>Results from 100 matched days</h2><table><tr><th>Shelving rate per worker</th><th>Design</th><th>Mean minutes to readiness</th><th>Over 40 min</th></tr><tr><td>100/hour</td><td>A0</td><td>24.22<i style="width:65.4%"></i></td><td>26.5%</td></tr><tr><td>100/hour</td><td>A90</td><td>17.43<i style="width:47.1%"></i></td><td>14.7%</td></tr><tr><td>100/hour</td><td>A90+S</td><td>15.31<i style="width:41.3%"></i></td><td>10.9%</td></tr><tr><td>75/hour</td><td>A0</td><td>33.13<i style="width:89.4%"></i></td><td>38.4%</td></tr><tr><td>75/hour</td><td>A90</td><td>30.01<i style="width:81.0%"></i></td><td>34.2%</td></tr><tr><td>75/hour</td><td>A90+S</td><td>15.68<i style="width:42.3%"></i></td><td>11.3%</td></tr></table><small>A90+S uses two shelving workers. Bars share a scale starting at zero. Results are simulated daily averages.</small><h2>5 · Interpret and challenge the result  |  10 minutes</h2><p><strong>Student task</strong>  With shelving at 75/hour, decide whether to prioritize faster sorting or a second shelving worker after faster sorting. Report both incremental benefits and the uncertainty. Explain what cost and field data you would request before recommending staffing. Submit a one-paragraph decision with units, one verification check and one limitation.</p><details><summary>Show David and Linda’s explanation and the worked solution</summary><p><strong>David</strong>  Sorting saves 7.34 minutes of waiting per parcel. Why does total time fall by only 6.79 minutes?</p><p><strong>Linda</strong>  Sorting wait falls from 17.59 to 10.26 minutes. Faster service also saves about 0.08 minute in processing. Parcels reach shelving sooner and its wait rises from 1.58 to 2.21 minutes. The net saving is about 7.34 + 0.08 − 0.63 = 6.79 minutes. Check the whole route when changing one station.</p><p><strong>Worked answer</strong>  At 100/hour shelving, the three mean times are 24.22, 17.43 and 15.31 minutes. The first change saves 6.79 minutes per parcel (approximate 95% interval 6.29–7.28), and the second saves 2.12 (1.86–2.38). At 75/hour the means become 33.13, 30.01 and 15.68. Faster sorting saves 3.12 (2.60–3.64). Adding a shelving worker to A90 saves another 14.32 (13.16–15.49). Test the added worker when shelving is slow. These incremental comparisons do not measure adding shelving to A0 alone. Compare that fourth design before making a purchase decision.</p><p>For field validation, link acceptance, label flag, station entry, service start, service end and readiness by anonymous parcel ID. Check clock order, missing records and staffing schedules. Estimate inputs on some days and compare hourly queue profiles and readiness percentiles on held-out days. Include overtime and equipment costs. A simulated mean cannot establish an individual deadline guarantee. The 40-minute threshold here is a classroom diagnostic for the whole route, distinct from a sorting-stage calculation.</p><p><strong>Excel follow-up</strong>  Filter visits.csv by parcel to reconstruct one route. Column F is waiting in minutes. Summing that column for Relabel and dividing by all parcels gives its contribution per accepted parcel. Averaging only the relabel rows answers a different question. In daily_results.csv filter by design and average mean_minutes. Each simulated day has equal weight. For paired inference subtract the two daily means for the same seed, then average those differences. The interval is the mean difference plus or minus 1.96 times its sample standard deviation divided by the square root of 100. It describes simulation sampling error conditional on the inputs.</p><p><strong>Instructor note</strong>  Keep the answer section closed during practice. Use this as an optional lab or substitute it for an hour of existing instruction if preserving the original six-hour allocation. The existing videos retain their original timing.</p><p>With slow shelving, adding a second worker to A0 alone gives 23.06 minutes. This saves about 10.07 minutes against 3.12 for faster sorting alone. Compare costs before choosing.</p></details><details><summary>Python cell 8 · Test shelving alone</summary><pre># Extension — isolate the effect of adding shelving alone at the A0 sorting rate.
+fourth = [simulate(workload(seed),80,2,75)[0][&#x27;mean_minutes&#x27;] for seed in range(4555,4655)]
+print(&#x27;A0 with two slow shelving workers, mean minutes&#x27;, round(mean(fourth), 2))</pre></details>

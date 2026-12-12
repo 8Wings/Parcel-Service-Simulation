@@ -1,0 +1,15 @@
+{
+  "days": 100,
+  "seed": 4555,
+  "peak": 120,
+  "later": 45,
+  "fraction": 0.16666666666666666,
+  "identify": 120,
+  "relabel": 30,
+  "sort_a": 80,
+  "sort_b": 90,
+  "shelf": 100,
+  "staff_a": 1,
+  "staff_b": 1,
+  "threshold": 40
+}

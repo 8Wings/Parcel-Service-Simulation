@@ -1,0 +1,35 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Parcel network lab</title>
+<style>body{background:#f3f6f7;color:#15344a;font:16px/1.45 system-ui;margin:3% auto;max-width:1140px;padding:0 4%}h1{font-size:clamp(30px,4vw,50px);letter-spacing:-1px;margin:8px 0}small,b{color:#006957}main{display:grid;grid-template-columns:minmax(290px,1fr) 1.6fr;gap:22px}section,form{background:white;padding:24px;border-radius:14px}label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;font-size:14px}input{width:90px;font:inherit;padding:7px;border:1px solid #94aabb;border-radius:5px}button{border:0;border-radius:6px;background:#006957;color:white;padding:10px 14px;font:inherit;cursor:pointer;margin:4px 4px 4px 0}button:disabled{opacity:.5}button.secondary{background:#e0efef;color:#15344a}table{width:100%;border-collapse:collapse}td,th{text-align:right;border-bottom:1px solid #dae4e6;padding:9px}td:first-child,th:first-child{text-align:left}h2{margin-top:0;font-size:21px}#gain{font-size:23px;font-weight:650}#flow{color:white;background:#163850;padding:16px;border-radius:10px}progress{width:100%;accent-color:#007866} @media(max-width:780px){main{display:block}section{margin-top:12px}}</style>
+<small>IMSE 4555　 /　 DISCRETE-EVENT SIMULATION</small><h1>Where do parcels wait?</h1>
+<p id="flow">Acceptance → Identify → Relabel if needed → Sort → Shelve → Ready</p>
+<p>Compare two designs on the same simulated days. A and B share arrivals, routes and service work. The morning lasts two hours and the later period lasts eight.</p>
+<main><form id="settings"><h2>Experiment settings</h2><div id="fields"></div><button id="run">Run comparison</button><button type="button" id="reset" class="secondary">Reset</button><button type="button" id="slow" class="secondary">Try slow shelving</button></form>
+<section><h2>Daily averages</h2><div id="status" role="status">Run the comparison to see results.</div><div id="results" hidden><p id="gain"></p><p id="ci"></p><table><thead><tr><th>Measure</th><th>A</th><th>B</th></tr></thead><tbody id="rows"></tbody></table><p>Station waits are minutes per accepted parcel, including zero for bypassed visits. Closing backlog counts parcels still in the system at 18:00. All are followed until ready.</p><button id="download">Daily CSV</button><button class="secondary" id="config">Save settings</button></div>
+<p><b>Try this</b>　Set both sorting rates to 90, then change only B to two shelving workers. Which queue benefits? Repeat with shelving at 75 per hour.</p><small>Offline classroom model · Results describe hypothetical operations.</small></section></main>
+<script>
+const [defaults,fields,ints]=CONFIG_DATA, el=id=>document.getElementById(id);
+for(const [k,[name,min,max]] of Object.entries(fields)){
+ const label=document.createElement('label');label.textContent=name;
+ const input=document.createElement('input');Object.assign(input,{id:k,min,max,type:'number',step:ints.includes(k)?1:'any',required:true});label.append(input);el('fields').append(label)
+}
+function set(p){for(const k in p)el(k).value=p[k];invalidate()}
+function invalidate(){el('results').hidden=true;el('status').textContent='Run the comparison to refresh results.'}
+set(defaults);el('settings').oninput=invalidate;el('reset').onclick=()=>set(defaults);
+el('slow').onclick=()=>set({...defaults,shelf:75,sort_a:90,sort_b:90,staff_b:2});
+function save(name,data){const a=document.createElement('a');a.download=name;a.href=URL.createObjectURL(new Blob([data]));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+el('settings').onsubmit=async e=>{
+ e.preventDefault();const p=Object.fromEntries(Object.keys(fields).map(k=>[k,Number(el(k).value)]));
+ const controls=[...el('settings').elements];controls.forEach(c=>c.disabled=true);el('results').hidden=true;el('status').textContent='Simulating matched days…';
+ try{const response=await fetch('/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});const r=await response.json();if(r.error)throw Error(r.error);
+ el('status').textContent=p.days+' paired days · first seed '+p.seed;
+ el('gain').textContent='Minutes saved by B per parcel = '+r.gain.toFixed(2);
+ el('ci').textContent=r.half===null?'Use at least 30 days for an approximate interval.':'Approximate 95% interval for savings from '+(r.gain-r.half).toFixed(2)+' to '+(r.gain+r.half).toFixed(2)+' minutes.';
+ el('rows').replaceChildren();
+ for(const [k,label] of Object.entries({parcels:'Accepted parcels',mean_minutes:'Minutes to readiness',over_threshold_pct:'Over '+p.threshold+' min (%)',Identify_wait:'Identification wait',Relabel_wait:'Relabel wait',Sort_wait:'Sorting wait',Shelve_wait:'Shelving wait',unfinished_at_close:'Closing backlog',minutes_after_close:'Minutes to clear after closing'})){
+ const row=el('rows').insertRow();row.insertCell().textContent=label;for(const m of r.means)row.insertCell().textContent=m[k].toFixed(2)}
+ el('results').hidden=false;
+ el('config').onclick=()=>save('my_settings.json',JSON.stringify(p,null,2));
+ el('download').onclick=()=>{const keys=Object.keys(r.rows[0]);save('comparison.csv',[keys,...r.rows.map(x=>keys.map(k=>x[k]))].map(x=>x.join(',')).join('\r\n'))}
+ }catch(err){el('status').textContent=err.message}finally{controls.forEach(c=>c.disabled=false)}
+};
+</script></html>
